@@ -31,6 +31,11 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
+Settings (paths, photo limits, room/budget bounds, vision provider)
+live in `config.py` and are loaded from the environment, falling back
+to a local `.env` file — see `.env.example`. Invalid values fail at
+startup with the offending variable named.
+
 ## Test it
 
 ```bash
@@ -42,6 +47,7 @@ python -m unittest discover -s tests -v
 ```
 room-recommender/
 ├── app.py              # Streamlit interface
+├── config.py           # typed settings from environment / .env
 ├── analyze.py          # photos -> structured room description
 ├── recommend.py        # catalog loading + ranking
 ├── fit_rules.py        # size and budget hard rules
