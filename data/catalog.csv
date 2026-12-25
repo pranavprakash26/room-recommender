@@ -1,0 +1,85 @@
+item_id,name,category,width_ft,depth_ft,price,style,room_type
+item-001,Modern Bed,bed,5.25,6.16,747,modern,bedroom
+item-002,Minimalist Bed,bed,4.5,6.7,552,minimalist,bedroom
+item-003,Scandinavian Bed,bed,4.75,6.43,617,scandinavian,bedroom
+item-004,Industrial Bed,bed,5.0,6.16,682,industrial,bedroom
+item-005,Bohemian Bed,bed,5.25,6.7,747,bohemian,bedroom
+item-006,Traditional Bed,bed,4.5,6.43,552,traditional,bedroom
+item-007,Modern Nightstand,nightstand,1.5,1.25,126,modern,bedroom
+item-008,Minimalist Nightstand,nightstand,1.58,1.2,138,minimalist,bedroom
+item-009,Scandinavian Nightstand,nightstand,1.35,1.3,102,scandinavian,bedroom
+item-010,Industrial Nightstand,nightstand,1.43,1.25,114,industrial,bedroom
+item-011,Bohemian Nightstand,nightstand,1.5,1.2,126,bohemian,bedroom
+item-012,Traditional Nightstand,nightstand,1.58,1.3,138,traditional,bedroom
+item-013,Modern Dresser,dresser,4.73,1.44,482,modern,bedroom
+item-014,Minimalist Dresser,dresser,4.05,1.38,357,minimalist,bedroom
+item-015,Scandinavian Dresser,dresser,4.28,1.5,399,scandinavian,bedroom
+item-016,Industrial Dresser,dresser,4.5,1.44,441,industrial,bedroom
+item-017,Bohemian Dresser,dresser,4.73,1.38,482,bohemian,bedroom
+item-018,Traditional Dresser,dresser,4.05,1.5,357,traditional,bedroom
+item-019,Modern Desk,desk,3.6,1.92,221,modern,both
+item-020,Minimalist Desk,desk,3.8,1.84,247,minimalist,both
+item-021,Scandinavian Desk,desk,4.0,2.0,273,scandinavian,both
+item-022,Industrial Desk,desk,4.2,1.92,299,industrial,both
+item-023,Bohemian Desk,desk,3.6,1.84,221,bohemian,both
+item-024,Traditional Desk,desk,3.8,2.0,247,traditional,both
+item-025,Modern Desk Chair,desk_chair,2.0,1.92,189,modern,both
+item-026,Minimalist Desk Chair,desk_chair,2.1,1.84,206,minimalist,both
+item-027,Scandinavian Desk Chair,desk_chair,1.8,2.0,153,scandinavian,both
+item-028,Industrial Desk Chair,desk_chair,1.9,1.92,171,industrial,both
+item-029,Bohemian Desk Chair,desk_chair,2.0,1.84,189,bohemian,both
+item-030,Traditional Desk Chair,desk_chair,2.1,2.0,206,traditional,both
+item-031,Modern Bookshelf,bookshelf,2.38,0.92,199,modern,both
+item-032,Minimalist Bookshelf,bookshelf,2.5,1.0,220,minimalist,both
+item-033,Scandinavian Bookshelf,bookshelf,2.62,0.96,241,scandinavian,both
+item-034,Industrial Bookshelf,bookshelf,2.25,0.92,178,industrial,both
+item-035,Bohemian Bookshelf,bookshelf,2.38,1.0,199,bohemian,both
+item-036,Traditional Bookshelf,bookshelf,2.5,0.96,220,traditional,both
+item-037,Modern Floor Lamp,floor_lamp,1.2,1.15,99,modern,both
+item-038,Minimalist Floor Lamp,floor_lamp,1.26,1.1,109,minimalist,both
+item-039,Scandinavian Floor Lamp,floor_lamp,1.08,1.2,80,scandinavian,both
+item-040,Industrial Floor Lamp,floor_lamp,1.14,1.15,90,industrial,both
+item-041,Bohemian Floor Lamp,floor_lamp,1.2,1.1,99,bohemian,both
+item-042,Traditional Floor Lamp,floor_lamp,1.26,1.2,109,traditional,both
+item-043,Modern Rug,rug,5.25,6.44,276,modern,both
+item-044,Minimalist Rug,rug,4.5,7.0,204,minimalist,both
+item-045,Scandinavian Rug,rug,4.75,6.72,228,scandinavian,both
+item-046,Industrial Rug,rug,5.0,6.44,252,industrial,both
+item-047,Bohemian Rug,rug,5.25,7.0,276,bohemian,both
+item-048,Traditional Rug,rug,4.5,6.72,204,traditional,both
+item-049,Modern Sofa,sofa,5.85,2.88,722,modern,living_room
+item-050,Minimalist Sofa,sofa,6.18,2.76,807,minimalist,living_room
+item-051,Scandinavian Sofa,sofa,6.5,3.0,892,scandinavian,living_room
+item-052,Industrial Sofa,sofa,6.83,2.88,977,industrial,living_room
+item-053,Bohemian Sofa,sofa,5.85,2.76,722,bohemian,living_room
+item-054,Traditional Sofa,sofa,6.18,3.0,807,traditional,living_room
+item-055,Modern Loveseat,loveseat,4.32,2.8,527,modern,living_room
+item-056,Minimalist Loveseat,loveseat,4.56,2.69,589,minimalist,living_room
+item-057,Scandinavian Loveseat,loveseat,4.8,2.58,651,scandinavian,living_room
+item-058,Industrial Loveseat,loveseat,5.04,2.8,713,industrial,living_room
+item-059,Bohemian Loveseat,loveseat,4.32,2.69,527,bohemian,living_room
+item-060,Traditional Loveseat,loveseat,4.56,2.58,589,traditional,living_room
+item-061,Modern Armchair,armchair,2.34,2.6,289,modern,living_room
+item-062,Minimalist Armchair,armchair,2.47,2.5,323,minimalist,living_room
+item-063,Scandinavian Armchair,armchair,2.6,2.39,357,scandinavian,living_room
+item-064,Industrial Armchair,armchair,2.73,2.6,390,industrial,living_room
+item-065,Bohemian Armchair,armchair,2.34,2.5,289,bohemian,living_room
+item-066,Traditional Armchair,armchair,2.47,2.39,323,traditional,living_room
+item-067,Modern Coffee Table,coffee_table,3.15,1.84,187,modern,living_room
+item-068,Minimalist Coffee Table,coffee_table,3.33,2.0,209,minimalist,living_room
+item-069,Scandinavian Coffee Table,coffee_table,3.5,1.92,231,scandinavian,living_room
+item-070,Industrial Coffee Table,coffee_table,3.68,1.84,252,industrial,living_room
+item-071,Bohemian Coffee Table,coffee_table,3.15,2.0,187,bohemian,living_room
+item-072,Traditional Coffee Table,coffee_table,3.33,1.92,209,traditional,living_room
+item-073,Modern Tv Stand,tv_stand,4.5,1.4,280,modern,living_room
+item-074,Minimalist Tv Stand,tv_stand,4.75,1.34,313,minimalist,living_room
+item-075,Scandinavian Tv Stand,tv_stand,5.0,1.29,346,scandinavian,living_room
+item-076,Industrial Tv Stand,tv_stand,5.25,1.4,379,industrial,living_room
+item-077,Bohemian Tv Stand,tv_stand,4.5,1.34,280,bohemian,living_room
+item-078,Traditional Tv Stand,tv_stand,4.75,1.29,313,traditional,living_room
+item-079,Modern Side Table,side_table,1.5,1.44,94,modern,living_room
+item-080,Minimalist Side Table,side_table,1.58,1.38,103,minimalist,living_room
+item-081,Scandinavian Side Table,side_table,1.35,1.5,76,scandinavian,living_room
+item-082,Industrial Side Table,side_table,1.43,1.44,85,industrial,living_room
+item-083,Bohemian Side Table,side_table,1.5,1.38,94,bohemian,living_room
+item-084,Traditional Side Table,side_table,1.58,1.5,103,traditional,living_room
