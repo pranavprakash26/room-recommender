@@ -5,17 +5,17 @@ Run locally with:
 """
 
 import uuid
-from pathlib import Path
 
 import streamlit as st
 
 from analyze import analyze_photos
+from config import load_settings
 from feedback import log_feedback
 from recommend import load_catalog, recommend
 
-BASE_DIR = Path(__file__).parent
-CATALOG_PATH = BASE_DIR / "data" / "catalog.csv"
-FEEDBACK_PATH = BASE_DIR / "data" / "feedback.csv"
+# Typed, validated settings (paths, upload limits, input bounds) come
+# from the environment / .env; see config.py and .env.example.
+SETTINGS = load_settings()
 STYLES = [
     "modern",
     "minimalist",
@@ -27,8 +27,8 @@ STYLES = [
 
 
 @st.cache_data
-def get_catalog():
-    return load_catalog(CATALOG_PATH)
+def get_catalog(catalog_path):
+    return load_catalog(catalog_path)
 
 
 def main() -> None:
@@ -43,27 +43,41 @@ def main() -> None:
         st.session_state.session_id = str(uuid.uuid4())
 
     uploaded_files = st.file_uploader(
-        "Room photos (2–4)",
+        f"Room photos ({SETTINGS.min_photos}–{SETTINGS.max_photos})",
         type=["jpg", "jpeg", "png", "webp"],
         accept_multiple_files=True,
     )
 
     if uploaded_files:
-        columns = st.columns(min(len(uploaded_files), 4))
+        columns = st.columns(min(len(uploaded_files), SETTINGS.max_photos))
         for column, uploaded_file in zip(columns, uploaded_files):
             column.image(uploaded_file, caption=uploaded_file.name)
 
     with st.form("room_details"):
         room_type_label = st.selectbox("Room type", ["Bedroom", "Living room"])
         length_col, width_col = st.columns(2)
+        # Defaults are clamped so a narrower configured range cannot
+        # put a widget's initial value outside its own bounds.
         room_length_ft = length_col.number_input(
-            "Room length (ft)", min_value=6.0, max_value=40.0, value=12.0, step=0.5
+            "Room length (ft)",
+            min_value=SETTINGS.min_room_ft,
+            max_value=SETTINGS.max_room_ft,
+            value=min(max(12.0, SETTINGS.min_room_ft), SETTINGS.max_room_ft),
+            step=0.5,
         )
         room_width_ft = width_col.number_input(
-            "Room width (ft)", min_value=6.0, max_value=40.0, value=10.0, step=0.5
+            "Room width (ft)",
+            min_value=SETTINGS.min_room_ft,
+            max_value=SETTINGS.max_room_ft,
+            value=min(max(10.0, SETTINGS.min_room_ft), SETTINGS.max_room_ft),
+            step=0.5,
         )
         budget = st.number_input(
-            "Total budget ($)", min_value=100.0, max_value=20000.0, value=1500.0, step=50.0
+            "Total budget ($)",
+            min_value=SETTINGS.min_budget,
+            max_value=SETTINGS.max_budget,
+            value=min(max(1500.0, SETTINGS.min_budget), SETTINGS.max_budget),
+            step=50.0,
         )
         preferred_style = st.selectbox("Preferred style", STYLES)
         consent = st.checkbox(
@@ -72,15 +86,20 @@ def main() -> None:
         submitted = st.form_submit_button("Get recommendations")
 
     if submitted:
-        if not uploaded_files or not (2 <= len(uploaded_files) <= 4):
-            st.error("Please upload between 2 and 4 room photos.")
+        if not uploaded_files or not (
+            SETTINGS.min_photos <= len(uploaded_files) <= SETTINGS.max_photos
+        ):
+            st.error(
+                f"Please upload between {SETTINGS.min_photos} and "
+                f"{SETTINGS.max_photos} room photos."
+            )
             return
 
         room_type = "bedroom" if room_type_label == "Bedroom" else "living_room"
         photo_bytes = [uploaded_file.getvalue() for uploaded_file in uploaded_files]
         analysis = analyze_photos(photo_bytes, preferred_style)
         recommendations = recommend(
-            get_catalog(),
+            get_catalog(SETTINGS.catalog_path),
             room_type=room_type,
             room_length_ft=room_length_ft,
             room_width_ft=room_width_ft,
@@ -140,7 +159,7 @@ def main() -> None:
 
             if rating is not None:
                 saved = log_feedback(
-                    FEEDBACK_PATH,
+                    SETTINGS.feedback_path,
                     consent=inputs["consent"],
                     session_id=st.session_state.session_id,
                     room_type=inputs["room_type"],
