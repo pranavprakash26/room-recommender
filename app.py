@@ -11,19 +11,12 @@ import streamlit as st
 from analyze import analyze_photos
 from config import load_settings
 from feedback import log_feedback
+from models import STYLES, RoomInputs
 from recommend import load_catalog, recommend
 
 # Typed, validated settings (paths, upload limits, input bounds) come
 # from the environment / .env; see config.py and .env.example.
 SETTINGS = load_settings()
-STYLES = [
-    "modern",
-    "minimalist",
-    "scandinavian",
-    "industrial",
-    "bohemian",
-    "traditional",
-]
 
 
 @st.cache_data
@@ -79,7 +72,7 @@ def main() -> None:
             value=min(max(1500.0, SETTINGS.min_budget), SETTINGS.max_budget),
             step=50.0,
         )
-        preferred_style = st.selectbox("Preferred style", STYLES)
+        preferred_style = st.selectbox("Preferred style", list(STYLES))
         consent = st.checkbox(
             "Save my thumbs-up/down ratings (not my photos) to improve recommendations"
         )
@@ -95,26 +88,41 @@ def main() -> None:
             )
             return
 
-        room_type = "bedroom" if room_type_label == "Bedroom" else "living_room"
+        # One validation point for room inputs (see models.py): the
+        # widgets already constrain values, but the model also checks
+        # them against the configured bounds, so a settings change can
+        # never let an out-of-range room through.
+        try:
+            room_inputs = RoomInputs(
+                room_type=room_type_label,
+                room_length_ft=room_length_ft,
+                room_width_ft=room_width_ft,
+                budget=budget,
+                preferred_style=preferred_style,
+            ).check_bounds(SETTINGS)
+        except ValueError as error:
+            st.error(str(error))
+            return
+
         photo_bytes = [uploaded_file.getvalue() for uploaded_file in uploaded_files]
-        analysis = analyze_photos(photo_bytes, preferred_style)
+        analysis = analyze_photos(photo_bytes, room_inputs.preferred_style)
         recommendations = recommend(
             get_catalog(SETTINGS.catalog_path),
-            room_type=room_type,
-            room_length_ft=room_length_ft,
-            room_width_ft=room_width_ft,
-            budget=budget,
-            preferred_style=preferred_style,
+            room_type=room_inputs.room_type,
+            room_length_ft=room_inputs.room_length_ft,
+            room_width_ft=room_inputs.room_width_ft,
+            budget=room_inputs.budget,
+            preferred_style=room_inputs.preferred_style,
         )
 
         st.session_state.analysis = analysis
         st.session_state.recommendations = recommendations
         st.session_state.room_inputs = {
-            "room_type": room_type,
-            "room_length_ft": room_length_ft,
-            "room_width_ft": room_width_ft,
-            "budget": budget,
-            "preferred_style": preferred_style,
+            "room_type": room_inputs.room_type,
+            "room_length_ft": room_inputs.room_length_ft,
+            "room_width_ft": room_inputs.room_width_ft,
+            "budget": room_inputs.budget,
+            "preferred_style": room_inputs.preferred_style,
             "consent": consent,
         }
 
