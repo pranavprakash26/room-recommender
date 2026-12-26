@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from fit_rules import FurnitureItem, passes_hard_rules
+from models import RoomInputs
 
 
 @dataclass(frozen=True)
@@ -92,8 +93,25 @@ def recommend(
     preferred_style: str,
     limit: int = 6,
 ) -> list[Recommendation]:
-    """Return up to ``limit`` diverse recommendations within total budget."""
-    room_area = room_length_ft * room_width_ft
+    """Return up to ``limit`` diverse recommendations within total budget.
+
+    Inputs are validated and normalized through :class:`RoomInputs`, so
+    an unknown style or a non-positive budget raises ``ValueError``
+    instead of silently returning no recommendations.
+    """
+    inputs = RoomInputs(
+        room_type=room_type,
+        room_length_ft=room_length_ft,
+        room_width_ft=room_width_ft,
+        budget=budget,
+        preferred_style=preferred_style,
+    )
+    room_type = inputs.room_type
+    room_length_ft = inputs.room_length_ft
+    room_width_ft = inputs.room_width_ft
+    budget = inputs.budget
+    preferred_style = inputs.preferred_style
+    room_area = inputs.area_sq_ft
     candidates = [
         item
         for item in catalog
