@@ -34,7 +34,10 @@ streamlit run app.py
 Settings (paths, photo limits, room/budget bounds, vision provider)
 live in `config.py` and are loaded from the environment, falling back
 to a local `.env` file — see `.env.example`. Invalid values fail at
-startup with the offending variable named.
+startup with the offending variable named. User inputs (room type,
+dimensions, budget, style) are validated and normalized by the
+`RoomInputs` model in `models.py`, so bad values raise a clear error
+instead of silently producing no recommendations.
 
 ## Test it
 
@@ -48,6 +51,7 @@ python -m unittest discover -s tests -v
 room-recommender/
 ├── app.py              # Streamlit interface
 ├── config.py           # typed settings from environment / .env
+├── models.py           # validated room-input domain model
 ├── analyze.py          # photos -> structured room description
 ├── recommend.py        # catalog loading + ranking
 ├── fit_rules.py        # size and budget hard rules
