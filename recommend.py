@@ -1,16 +1,21 @@
-"""Catalog loading and the version-1 rule-based recommender.
+"""The version-1 rule-based recommender.
 
 Version 1 ranks catalog items with transparent scoring. The feedback
 collected by the app can later train a ranking model, which should only
 replace this baseline if it beats it on held-out rooms.
+
+Catalog loading lives in :mod:`catalog`, which validates the CSV
+against a schema before any item reaches the ranking code.
+``load_catalog`` is re-exported here for existing callers.
 """
 
-import csv
 from dataclasses import dataclass
-from pathlib import Path
 
+from catalog import load_catalog
 from fit_rules import FurnitureItem, passes_hard_rules
 from models import RoomInputs
+
+__all__ = ["Recommendation", "load_catalog", "recommend", "score_item"]
 
 
 @dataclass(frozen=True)
@@ -18,26 +23,6 @@ class Recommendation:
     item: FurnitureItem
     score: float
     reason: str
-
-
-def load_catalog(path: str | Path) -> list[FurnitureItem]:
-    """Load the furniture catalog from CSV."""
-    items: list[FurnitureItem] = []
-    with Path(path).open(newline="", encoding="utf-8") as file:
-        for row in csv.DictReader(file):
-            items.append(
-                FurnitureItem(
-                    item_id=row["item_id"],
-                    name=row["name"],
-                    category=row["category"],
-                    width_ft=float(row["width_ft"]),
-                    depth_ft=float(row["depth_ft"]),
-                    price=float(row["price"]),
-                    style=row["style"],
-                    room_type=row["room_type"],
-                )
-            )
-    return items
 
 
 def score_item(
