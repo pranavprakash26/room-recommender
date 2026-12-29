@@ -113,6 +113,7 @@ def main() -> None:
             room_width_ft=room_inputs.room_width_ft,
             budget=room_inputs.budget,
             preferred_style=room_inputs.preferred_style,
+            clearance_ft=SETTINGS.fit_clearance_ft,
         )
 
         st.session_state.analysis = analysis
