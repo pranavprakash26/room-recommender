@@ -18,6 +18,7 @@ included in error messages or in the settings ``repr``.
 
 from __future__ import annotations
 
+import math
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -46,6 +47,9 @@ class Settings:
     max_room_ft: float = 40.0
     min_budget: float = 100.0
     max_budget: float = 20_000.0
+    # Walking clearance reserved by the fit rules; keep in sync with
+    # fit_rules.DEFAULT_CLEARANCE_FT (a test pins the two together).
+    fit_clearance_ft: float = 0.5
 
     def __post_init__(self) -> None:
         if not self.vision_provider:
@@ -73,6 +77,12 @@ class Settings:
             raise ValueError("MIN_BUDGET must be positive")
         if self.max_budget < self.min_budget:
             raise ValueError("MAX_BUDGET must be >= MIN_BUDGET")
+        if not math.isfinite(self.fit_clearance_ft) or self.fit_clearance_ft < 0:
+            raise ValueError("FIT_CLEARANCE_FT must be a finite number >= 0")
+        if self.fit_clearance_ft >= self.min_room_ft:
+            # Otherwise even the smallest allowed room would have no
+            # usable space left and nothing could ever be recommended.
+            raise ValueError("FIT_CLEARANCE_FT must be less than MIN_ROOM_FT")
 
     @property
     def uses_vision_api(self) -> bool:
@@ -181,4 +191,7 @@ def load_settings(
         max_room_ft=_parse_float(env, "MAX_ROOM_FT", defaults.max_room_ft),
         min_budget=_parse_float(env, "MIN_BUDGET", defaults.min_budget),
         max_budget=_parse_float(env, "MAX_BUDGET", defaults.max_budget),
+        fit_clearance_ft=_parse_float(
+            env, "FIT_CLEARANCE_FT", defaults.fit_clearance_ft
+        ),
     )
