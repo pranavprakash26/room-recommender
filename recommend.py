@@ -12,7 +12,12 @@ against a schema before any item reaches the ranking code.
 from dataclasses import dataclass
 
 from catalog import load_catalog
-from fit_rules import FurnitureItem, passes_hard_rules
+from fit_rules import (
+    DEFAULT_CLEARANCE_FT,
+    FurnitureItem,
+    passes_hard_rules,
+    validate_clearance,
+)
 from models import RoomInputs
 
 __all__ = ["Recommendation", "load_catalog", "recommend", "score_item"]
@@ -77,13 +82,19 @@ def recommend(
     budget: float,
     preferred_style: str,
     limit: int = 6,
+    clearance_ft: float = DEFAULT_CLEARANCE_FT,
 ) -> list[Recommendation]:
     """Return up to ``limit`` diverse recommendations within total budget.
 
     Inputs are validated and normalized through :class:`RoomInputs`, so
     an unknown style or a non-positive budget raises ``ValueError``
-    instead of silently returning no recommendations.
+    instead of silently returning no recommendations. ``clearance_ft``
+    is the walking space the fit rules reserve (the app passes
+    ``Settings.fit_clearance_ft``); an invalid value raises
+    ``ValueError`` from the fit rules.
     """
+    # Fail fast on a bad clearance even if the catalog is empty.
+    clearance_ft = validate_clearance(clearance_ft)
     inputs = RoomInputs(
         room_type=room_type,
         room_length_ft=room_length_ft,
@@ -106,6 +117,7 @@ def recommend(
             room_length_ft=room_length_ft,
             room_width_ft=room_width_ft,
             budget=budget,
+            clearance_ft=clearance_ft,
         )
     ]
     # Essential furniture for the room should be considered before
