@@ -158,6 +158,9 @@ def main() -> None:
                 f"**Size:** {item.width_ft:.1f} × {item.depth_ft:.1f} ft · "
                 f"**Price:** ${item.price:,.0f} · **Style:** {item.style}"
             )
+            with st.expander(f"Why this ranked here (score {rec.score:.1f})"):
+                for line in rec.breakdown.explain():
+                    st.write(line)
 
             up_col, down_col, _ = st.columns([1, 1, 4])
             rating = None
