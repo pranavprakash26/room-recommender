@@ -17,8 +17,11 @@ dimensions, then splits the work:
    that are too big for the room (allowing rotation, reserving walking
    clearance) or over budget. An AI model never overrides these rules.
 3. **Recommend** (`recommend.py`) — ranks the surviving catalog items by
-   style match, budget headroom, and footprint, then picks a diverse set
-   within the total budget.
+   style match, budget headroom, footprint, and how essential the
+   category is for the room, then picks a diverse set within the total
+   budget. Every recommendation carries a `ScoreBreakdown` whose
+   components sum to the exact score it was ranked by, so the app can
+   show why each item ranked where it did.
 4. **Show** (`app.py`) — Streamlit interface with photo upload and
    thumbs-up/down feedback.
 
