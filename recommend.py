@@ -20,14 +20,128 @@ from fit_rules import (
 )
 from models import RoomInputs
 
-__all__ = ["Recommendation", "load_catalog", "recommend", "score_item"]
+__all__ = [
+    "Recommendation",
+    "ScoreBreakdown",
+    "load_catalog",
+    "recommend",
+    "score_breakdown",
+    "score_item",
+]
+
+
+@dataclass(frozen=True)
+class ScoreBreakdown:
+    """The points behind one ranking score, component by component.
+
+    Ranking used to add a category-priority bonus during sorting that
+    never appeared in ``Recommendation.score``, so the number a user
+    (or a future API client) saw could not explain the order. Keeping
+    every component here makes ``total`` the exact value items are
+    sorted by, and each component can be shown or logged on its own.
+    """
+
+    base_points: float
+    style_points: float
+    budget_points: float
+    footprint_points: float
+    category_points: float = 0.0
+
+    @property
+    def total(self) -> float:
+        return round(
+            self.base_points
+            + self.style_points
+            + self.budget_points
+            + self.footprint_points
+            + self.category_points,
+            2,
+        )
+
+    def as_dict(self) -> dict[str, float]:
+        """JSON-ready view, e.g. for the future API or feedback log."""
+        return {
+            "base": self.base_points,
+            "style": self.style_points,
+            "budget": self.budget_points,
+            "footprint": self.footprint_points,
+            "category": self.category_points,
+            "total": self.total,
+        }
+
+    def explain(self) -> list[str]:
+        """Human-readable lines for the components that moved the score."""
+        lines = [f"Base score: {self.base_points:+.1f}"]
+        labels = (
+            ("Style match", self.style_points),
+            ("Budget headroom", self.budget_points),
+            ("Footprint for the room size", self.footprint_points),
+            ("Essential category for this room", self.category_points),
+        )
+        lines.extend(
+            f"{label}: {points:+.1f}" for label, points in labels if points != 0
+        )
+        lines.append(f"Total: {self.total:.1f}")
+        return lines
 
 
 @dataclass(frozen=True)
 class Recommendation:
     item: FurnitureItem
-    score: float
+    breakdown: ScoreBreakdown
     reason: str
+
+    @property
+    def score(self) -> float:
+        """The ranking score; always the breakdown's total."""
+        return self.breakdown.total
+
+
+def score_breakdown(
+    item: FurnitureItem,
+    *,
+    preferred_style: str,
+    budget: float,
+    room_area_sq_ft: float,
+    category_points: float = 0.0,
+) -> ScoreBreakdown:
+    """Score an item that has already passed the hard rules.
+
+    ``category_points`` is the essential-category bonus for the room
+    type (a bed in a bedroom, a sofa in a living room). It is a
+    parameter rather than looked up here so this function stays a
+    pure function of its inputs; :func:`recommend` owns the table.
+    """
+    if item.style == preferred_style:
+        style_points = 35.0
+    elif item.style == "minimalist":
+        # Minimalist pieces pair reasonably well with most styles.
+        style_points = 10.0
+    else:
+        style_points = 0.0
+
+    # Prefer items that leave room in the budget for other pieces.
+    # Rounded here so the components sum exactly to the total shown.
+    budget_points = (
+        round(max(0.0, 15.0 * (1.0 - item.price / budget)), 2) if budget > 0 else 0.0
+    )
+
+    # Slightly prefer a footprint that is useful without dominating.
+    footprint_points = 0.0
+    if room_area_sq_ft > 0:
+        footprint_ratio = item.footprint_sq_ft / room_area_sq_ft
+        if 0.03 <= footprint_ratio <= 0.20:
+            footprint_points = 10.0
+        elif footprint_ratio > 0.35:
+            footprint_points = -10.0
+
+    return ScoreBreakdown(
+        base_points=50.0,
+        style_points=style_points,
+        budget_points=budget_points,
+        footprint_points=footprint_points,
+        category_points=float(category_points),
+    )
 
 
 def score_item(
@@ -37,28 +151,13 @@ def score_item(
     budget: float,
     room_area_sq_ft: float,
 ) -> float:
-    """Score an item that has already passed the hard rules."""
-    score = 50.0
-
-    if item.style == preferred_style:
-        score += 35.0
-    elif item.style == "minimalist":
-        # Minimalist pieces pair reasonably well with most styles.
-        score += 10.0
-
-    # Prefer items that leave room in the budget for other pieces.
-    if budget > 0:
-        score += max(0.0, 15.0 * (1.0 - item.price / budget))
-
-    # Slightly prefer a footprint that is useful without dominating.
-    if room_area_sq_ft > 0:
-        footprint_ratio = item.footprint_sq_ft / room_area_sq_ft
-        if 0.03 <= footprint_ratio <= 0.20:
-            score += 10.0
-        elif footprint_ratio > 0.35:
-            score -= 10.0
-
-    return round(score, 2)
+    """Item-only score, without the essential-category bonus."""
+    return score_breakdown(
+        item,
+        preferred_style=preferred_style,
+        budget=budget,
+        room_area_sq_ft=room_area_sq_ft,
+    ).total
 
 
 def _reason(item: FurnitureItem, preferred_style: str, room_type: str) -> str:
@@ -148,17 +247,23 @@ def recommend(
         },
     }.get(room_type, {})
 
-    ranked = sorted(
-        candidates,
-        key=lambda item: score_item(
+    # Score each candidate once; the breakdown total is the sort key,
+    # so the explanation attached to a recommendation is by
+    # construction the number that ranked it.
+    scored = [
+        (
             item,
-            preferred_style=preferred_style,
-            budget=budget,
-            room_area_sq_ft=room_area,
+            score_breakdown(
+                item,
+                preferred_style=preferred_style,
+                budget=budget,
+                room_area_sq_ft=room_area,
+                category_points=category_priority.get(item.category, 0),
+            ),
         )
-        + category_priority.get(item.category, 0),
-        reverse=True,
-    )
+        for item in candidates
+    ]
+    ranked = sorted(scored, key=lambda pair: pair[1].total, reverse=True)
 
     selected: list[Recommendation] = []
     used_categories: set[str] = set()
@@ -170,7 +275,7 @@ def recommend(
     def category_group(category: str) -> str:
         return "primary_seating" if category in {"sofa", "loveseat"} else category
 
-    for item in ranked:
+    for item, breakdown in ranked:
         if len(selected) >= limit:
             break
         if category_group(item.category) in used_categories or total + item.price > budget:
@@ -178,12 +283,7 @@ def recommend(
         selected.append(
             Recommendation(
                 item=item,
-                score=score_item(
-                    item,
-                    preferred_style=preferred_style,
-                    budget=budget,
-                    room_area_sq_ft=room_area,
-                ),
+                breakdown=breakdown,
                 reason=_reason(item, preferred_style, room_type),
             )
         )
