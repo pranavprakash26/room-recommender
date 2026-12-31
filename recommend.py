@@ -21,6 +21,7 @@ from fit_rules import (
 from models import RoomInputs
 
 __all__ = [
+    "ESSENTIAL_CATEGORY_GROUPS",
     "Recommendation",
     "ScoreBreakdown",
     "load_catalog",
@@ -28,6 +29,44 @@ __all__ = [
     "score_breakdown",
     "score_item",
 ]
+
+# Essential-category bonus per room type, added to the score breakdown
+# so the visible score explains the ranking order. A bed in a bedroom
+# and primary seating in a living room matter more than a lamp.
+CATEGORY_POINTS: dict[str, dict[str, float]] = {
+    "bedroom": {
+        "bed": 60,
+        "nightstand": 40,
+        "dresser": 36,
+        "rug": 24,
+        "desk": 20,
+        "desk_chair": 16,
+        "bookshelf": 12,
+        "floor_lamp": 8,
+    },
+    "living_room": {
+        "sofa": 60,
+        "loveseat": 48,
+        "coffee_table": 40,
+        "tv_stand": 32,
+        "armchair": 28,
+        "rug": 24,
+        "side_table": 16,
+        "bookshelf": 12,
+        "floor_lamp": 8,
+        "desk": 0,
+        "desk_chair": 0,
+    },
+}
+
+# The categories a room plan should cover before optional extras, in
+# priority order. Each entry is a group of interchangeable categories:
+# a sofa and a loveseat fill the same primary-seating slot, so picking
+# one covers the group (and blocks the other, for diversity).
+ESSENTIAL_CATEGORY_GROUPS: dict[str, tuple[tuple[str, ...], ...]] = {
+    "bedroom": (("bed",), ("nightstand",), ("dresser",)),
+    "living_room": (("sofa", "loveseat"), ("coffee_table",), ("tv_stand",)),
+}
 
 
 @dataclass(frozen=True)
@@ -185,6 +224,11 @@ def recommend(
 ) -> list[Recommendation]:
     """Return up to ``limit`` diverse recommendations within total budget.
 
+    Selection covers the room's essential categories first (see
+    :data:`ESSENTIAL_CATEGORY_GROUPS`), choosing each essential pick
+    so later essentials stay affordable, then fills remaining slots
+    by score with at most one item per category group.
+
     Inputs are validated and normalized through :class:`RoomInputs`, so
     an unknown style or a non-positive budget raises ``ValueError``
     instead of silently returning no recommendations. ``clearance_ft``
@@ -219,33 +263,7 @@ def recommend(
             clearance_ft=clearance_ft,
         )
     ]
-    # Essential furniture for the room should be considered before
-    # optional extras, even when an extra is cheaper.
-    category_priority = {
-        "bedroom": {
-            "bed": 60,
-            "nightstand": 40,
-            "dresser": 36,
-            "rug": 24,
-            "desk": 00,
-            "desk_chair": 16,
-            "bookshelf": 12,
-            "floor_lamp": 8,
-        },
-        "living_room": {
-            "sofa": 60,
-            "loveseat": 48,
-            "coffee_table": 40,
-            "tv_stand": 32,
-            "armchair": 28,
-            "rug": 24,
-            "side_table": 16,
-            "bookshelf": 12,
-            "floor_lamp": 8,
-            "desk": 0,
-            "desk_chair": 0,
-        },
-    }.get(room_type, {})
+    category_points = CATEGORY_POINTS.get(room_type, {})
 
     # Score each candidate once; the breakdown total is the sort key,
     # so the explanation attached to a recommendation is by
@@ -258,7 +276,7 @@ def recommend(
                 preferred_style=preferred_style,
                 budget=budget,
                 room_area_sq_ft=room_area,
-                category_points=category_priority.get(item.category, 0),
+                category_points=category_points.get(item.category, 0),
             ),
         )
         for item in candidates
@@ -266,20 +284,16 @@ def recommend(
     ranked = sorted(scored, key=lambda pair: pair[1].total, reverse=True)
 
     selected: list[Recommendation] = []
-    used_categories: set[str] = set()
+    used_groups: set[str] = set()
     total = 0.0
 
-    # First pass: one item per category, so the result is a room plan
-    # rather than six similar chairs. A sofa and a loveseat also count
-    # as the same primary-seating slot.
     def category_group(category: str) -> str:
+        # A sofa and a loveseat fill the same primary-seating slot;
+        # every other category is its own group.
         return "primary_seating" if category in {"sofa", "loveseat"} else category
 
-    for item, breakdown in ranked:
-        if len(selected) >= limit:
-            break
-        if category_group(item.category) in used_categories or total + item.price > budget:
-            continue
+    def pick(item: FurnitureItem, breakdown: ScoreBreakdown) -> None:
+        nonlocal total
         selected.append(
             Recommendation(
                 item=item,
@@ -287,7 +301,68 @@ def recommend(
                 reason=_reason(item, preferred_style, room_type),
             )
         )
-        used_categories.add(category_group(item.category))
+        used_groups.add(category_group(item.category))
         total += item.price
 
+    # Phase 1: cover the essential categories first, in priority
+    # order. Pure score order is not enough here: a top-scored,
+    # expensive sofa can eat the budget so no coffee table or TV
+    # stand fits, even though a slightly cheaper sofa would have
+    # covered the whole room. So each essential pick is chosen by
+    # (how many later essential groups stay affordable after it,
+    # then score). When the budget cannot cover every essential
+    # anyway, the earlier groups still win -- a bedroom gets its
+    # bed before a nightstand -- instead of reserving money for a
+    # set that can never be completed.
+    essential_groups = ESSENTIAL_CATEGORY_GROUPS.get(room_type, ())
+    cheapest_in_group: list[float | None] = []
+    for group in essential_groups:
+        prices = [item.price for item, _ in ranked if item.category in group]
+        cheapest_in_group.append(min(prices) if prices else None)
+
+    for index, group in enumerate(essential_groups):
+        if len(selected) >= limit:
+            break
+        # Only later groups that could still be picked count toward
+        # coverage; with a small limit there is nothing to reserve for.
+        later = cheapest_in_group[index + 1 : index + 1 + (limit - len(selected) - 1)]
+
+        def coverable_after(price: float) -> int:
+            leftover = budget - total - price
+            covered = 0
+            for cheapest in later:
+                if cheapest is not None and cheapest <= leftover:
+                    leftover -= cheapest
+                    covered += 1
+            return covered
+
+        affordable = [
+            (item, breakdown)
+            for item, breakdown in ranked
+            if item.category in group and total + item.price <= budget
+        ]
+        if not affordable:
+            continue
+        item, breakdown = max(
+            affordable,
+            key=lambda pair: (coverable_after(pair[0].price), pair[1].total),
+        )
+        pick(item, breakdown)
+
+    # Phase 2: fill the remaining slots by score, one item per
+    # category group, so the result is a room plan rather than six
+    # similar chairs. Essentials already picked are skipped through
+    # used_groups, and the total never exceeds the budget.
+    for item, breakdown in ranked:
+        if len(selected) >= limit:
+            break
+        if category_group(item.category) in used_groups:
+            continue
+        if total + item.price > budget:
+            continue
+        pick(item, breakdown)
+
+    # Present in score order, so the displayed breakdown totals
+    # explain the order even though essentials were selected first.
+    selected.sort(key=lambda rec: rec.score, reverse=True)
     return selected
