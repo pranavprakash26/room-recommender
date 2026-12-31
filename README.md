@@ -18,8 +18,13 @@ dimensions, then splits the work:
    clearance) or over budget. An AI model never overrides these rules.
 3. **Recommend** (`recommend.py`) — ranks the surviving catalog items by
    style match, budget headroom, footprint, and how essential the
-   category is for the room, then picks a diverse set within the total
-   budget. Every recommendation carries a `ScoreBreakdown` whose
+   category is for the room. Selection covers the room's essential
+   categories first (bed, nightstand, and dresser in a bedroom;
+   primary seating, coffee table, and TV stand in a living room),
+   choosing each essential pick so the later essentials stay
+   affordable instead of letting one expensive piece eat the budget,
+   then fills the remaining slots by score with at most one item per
+   category. Every recommendation carries a `ScoreBreakdown` whose
    components sum to the exact score it was ranked by, so the app can
    show why each item ranked where it did.
 4. **Show** (`app.py`) — Streamlit interface with photo upload and
