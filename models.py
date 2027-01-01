@@ -27,6 +27,28 @@ if TYPE_CHECKING:
 # Canonical values, matching data/catalog.csv. "both" is a catalog-side
 # room_type (an item that suits either room), never a user input.
 ROOM_TYPES = ("bedroom", "living_room")
+
+# Furniture categories, shared by the catalog loader (which rejects rows
+# outside this set) and by the existing-furniture input below (which
+# rejects categories the recommender would not know how to exclude).
+# A new category is a deliberate product decision: it also needs a
+# priority in recommend.py.
+CATEGORIES = (
+    "armchair",
+    "bed",
+    "bookshelf",
+    "coffee_table",
+    "desk",
+    "desk_chair",
+    "dresser",
+    "floor_lamp",
+    "loveseat",
+    "nightstand",
+    "rug",
+    "side_table",
+    "sofa",
+    "tv_stand",
+)
 STYLES = (
     "modern",
     "minimalist",
@@ -55,6 +77,43 @@ def _positive_finite(value: object, field: str) -> float:
     return number
 
 
+def _existing_categories(value: object) -> tuple[str, ...]:
+    """Normalize the categories the user already owns.
+
+    Accepts any collection of category names in UI/API spellings
+    (``"Coffee Table"``, ``"tv-stand"``) and returns them deduplicated
+    in first-seen order. A bare string is rejected rather than treated
+    as a collection of characters: ``"sofa"`` is the classic caller
+    mistake, and silently excluding nothing would be worse than an
+    error naming the field. Unknown categories are rejected for the
+    same reason -- a typo like ``"soffa"`` must not quietly fail to
+    exclude the sofa the user already has.
+    """
+    if isinstance(value, (str, bytes)):
+        raise ValueError(
+            "existing_categories must be a collection of category names, "
+            f"not a single string, got {value!r}"
+        )
+    try:
+        entries = list(value)  # type: ignore[arg-type]
+    except TypeError:
+        raise ValueError(
+            "existing_categories must be a collection of category names, "
+            f"got {type(value).__name__}"
+        ) from None
+    normalized: list[str] = []
+    for entry in entries:
+        category = _normalize(entry, "existing_categories")
+        if category not in CATEGORIES:
+            raise ValueError(
+                f"existing_categories must contain only known categories "
+                f"({', '.join(CATEGORIES)}), got {entry!r}"
+            )
+        if category not in normalized:
+            normalized.append(category)
+    return tuple(normalized)
+
+
 @dataclass(frozen=True)
 class RoomInputs:
     """Validated, normalized room description from the user.
@@ -70,6 +129,9 @@ class RoomInputs:
     room_width_ft: float
     budget: float
     preferred_style: str
+    # Categories already in the room; the recommender excludes them so
+    # the budget goes to pieces the user actually needs.
+    existing_categories: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         room_type = _normalize(self.room_type, "room_type")
@@ -93,6 +155,9 @@ class RoomInputs:
             self, "room_width_ft", _positive_finite(self.room_width_ft, "room_width_ft")
         )
         object.__setattr__(self, "budget", _positive_finite(self.budget, "budget"))
+        object.__setattr__(
+            self, "existing_categories", _existing_categories(self.existing_categories)
+        )
 
     @property
     def area_sq_ft(self) -> float:
