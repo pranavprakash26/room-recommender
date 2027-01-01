@@ -24,7 +24,7 @@ import math
 from pathlib import Path
 
 from fit_rules import FurnitureItem
-from models import ROOM_TYPES, STYLES
+from models import CATEGORIES, ROOM_TYPES, STYLES
 
 REQUIRED_COLUMNS = (
     "item_id",
@@ -37,26 +37,11 @@ REQUIRED_COLUMNS = (
     "room_type",
 )
 
-# Categories the recommender knows how to prioritize. A new category is
-# a deliberate product decision (it needs a priority in recommend.py),
-# so an unrecognized value here is treated as a data error, not loaded
-# and silently deprioritized.
-CATEGORIES = (
-    "armchair",
-    "bed",
-    "bookshelf",
-    "coffee_table",
-    "desk",
-    "desk_chair",
-    "dresser",
-    "floor_lamp",
-    "loveseat",
-    "nightstand",
-    "rug",
-    "side_table",
-    "sofa",
-    "tv_stand",
-)
+# CATEGORIES is defined in models.py and re-exported here: the catalog
+# loader and the user's existing-furniture input must agree on the
+# known set, so there is exactly one definition. An unrecognized
+# category in a catalog row is a data error, not loaded and silently
+# deprioritized.
 
 # Catalog rows may suit either room; user inputs may not (see models.py).
 CATALOG_ROOM_TYPES = ROOM_TYPES + ("both",)
